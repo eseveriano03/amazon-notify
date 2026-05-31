@@ -1,0 +1,69 @@
+service: taller-notify
+frameworkVersion: '4'
+
+custom:
+  stages: [local]
+  hots: http://localhost
+  edgePort: 4566
+  autoStart: false
+
+provider:
+  name: aws
+  runtime: nodejs22.x
+  stage: ${opt:stage, 'local'}
+  region: us-east-2
+  environment:
+    STAGE: ${self:provider.stage}
+    CORS_ORIGINS: '*'
+
+  apiGateway:
+    restApiId: !ImportValue ${self:provider.stage}-MainRestApiId
+    restApiRootResourceId: !ImportValue ${self:provider.stage}-MainApiRootResourceId
+
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action:
+            - logs:CreateLogGroup
+            - logs:CreateLogStream
+            - logs:PutLogEvents
+          Resource: "*"
+
+functions:
+
+  notifyPurchase:
+    name: taller-${self:provider.stage}-Notify-Purchase
+    handler: src/handlers/notifyPurchase.notifyPurchase
+    events:
+      - http:
+          method: post
+          path: /notify/purchase
+          cors: true
+          authorizer:
+            type: CUSTOM
+            authorizerId: !ImportValue ${self:provider.stage}-MainAuthorizerId
+
+  sendPromo:
+    name: taller-${self:provider.stage}-Notify-Promo
+    handler: src/handlers/sendPromo.sendPromo
+    events:
+      - http:
+          method: post
+          path: /notify/promo
+          cors: true
+          authorizer:
+            type: CUSTOM
+            authorizerId: !ImportValue ${self:provider.stage}-MainAuthorizerId
+
+  stockAlert:
+    name: taller-${self:provider.stage}-Notify-Stock
+    handler: src/handlers/stockAlert.stockAlert
+    events:
+      - http:
+          method: post
+          path: /notify/stock
+          cors: true
+          authorizer:
+            type: CUSTOM
+            authorizerId: !ImportValue ${self:provider.stage}-MainAuthorizerId
